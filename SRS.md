@@ -17,8 +17,10 @@ Status: Draft — decisions incorporated
 
 3. Functional Requirements
 - FR-1 Add Prompt
-  - Inputs: name; content via stdin, file path, or $EDITOR (flags to select); optional metadata description (string), tags (list).
-  - Behavior: create file in ~/.pea/prompts; filename snake_case with .md (lowercase; strip invalid chars); metadata stored inline as YAML front matter; versioning managed via Git commits; if $EDITOR is unset and no stdin/file is provided, open the target file with the system default handler via `github.com/pkg/browser` (error if launch fails); legacy `.txt` entries remain readable.
+  - Inputs: name; content via stdin, file path, or a configured editor (flags to select); optional metadata description (string), tags (list).
+  - Behavior: create file in ~/.pea/prompts; filename snake_case with .md (lowercase; strip invalid chars); metadata stored inline as YAML front matter; versioning managed via Git commits; editor precedence is `PEA_EDITOR`, config `editor`, `VISUAL`, `EDITOR`, then `vi`; legacy `.txt` entries remain readable.
+  - Editor execution: accept an executable plus shell-style quoted arguments; execute it directly without a shell, append the edited path as the final argument, and wait synchronously for exit. Shell expansion, operators, and pipelines are unsupported.
+  - Editor errors: resolve only the highest-precedence non-empty setting. If malformed or unavailable, fail clearly with the command and its source rather than falling through. Apply the same failure semantics when the `vi` fallback is unavailable.
   - Outputs: confirmation with location; changes recorded in Git.
   - Errors: validation, conflicts, IO failures.
 - FR-2 Retrieve Prompt

@@ -71,35 +71,6 @@ type Config struct {
 	Editor    string `toml:"editor,omitempty"`
 }
 
-func GetEditorConfig() string {
-	if v := os.Getenv("PEA_EDITOR"); v != "" {
-		return v
-	}
-	base, defaultStore := DefaultPaths()
-	cfgPath := filepath.Join(base, "config.toml")
-	_, _, _, editor, _ := loadConfig(cfgPath, defaultStore)
-	if editor != "" {
-		return editor
-	}
-	if v := os.Getenv("VISUAL"); v != "" {
-		return v
-	}
-	if v := os.Getenv("EDITOR"); v != "" {
-		return v
-	}
-	// Fallbacks
-	if _, err := exec.LookPath("vim"); err == nil {
-		return "vim"
-	}
-	if _, err := exec.LookPath("nano"); err == nil {
-		return "nano"
-	}
-	if _, err := exec.LookPath("vi"); err == nil {
-		return "vi"
-	}
-	return ""
-}
-
 func loadConfig(cfgPath, defaultStore string) (string, string, bool, string, error) {
 	var conf Config
 

@@ -1,42 +1,22 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 
 	"pea/internal/app"
-	"pea/platform"
 
 	"github.com/spf13/cobra"
 )
 
 func openEditor(cmd *cobra.Command, path string) error {
-	ed := app.GetEditorConfig()
-
-	if ed == "" {
-		// Fallback to browser or default open
-		if b := os.Getenv("BROWSER"); b != "" {
-			c := exec.Command("bash", "-c", b+" \""+path+"\"")
-			c.Stdin = os.Stdin
-			c.Stdout = cmd.OutOrStdout()
-			c.Stderr = cmd.ErrOrStderr()
-
-			if err := c.Run(); err != nil {
-				return fmt.Errorf("launching BROWSER failed: %w", err)
-			}
-			return nil
-		}
-
-		if err := platform.BrowserImpl.OpenFile(path); err != nil {
-			return fmt.Errorf("opening default editor failed: %w", err)
-		}
-		return nil
+	editor, err := app.ResolveEditor()
+	if err != nil {
+		return err
 	}
 
-	// Launch editor
-	// Use bash -c to allow args like "code --wait"
-	c := exec.Command("bash", "-c", ed+" \""+path+"\"")
+	args := append(append([]string{}, editor.Args...), path)
+	c := exec.Command(editor.Executable, args...)
 	c.Stdin = os.Stdin
 	c.Stdout = cmd.OutOrStdout()
 	c.Stderr = cmd.ErrOrStderr()

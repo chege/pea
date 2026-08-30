@@ -1,7 +1,4 @@
-// Package platform provides adapters and fakes for OS-dependent features
-// such as clipboard and browser interactions used by the application. The
-// real adapters delegate to OS libraries while the fakes enable headless
-// CI and tests.
+// Package platform provides clipboard adapters and fakes used by the application.
 package platform
 
 import (
@@ -9,7 +6,6 @@ import (
 	"path/filepath"
 	"sync"
 
-	browserpkg "github.com/pkg/browser"
 	clipboardpkg "golang.design/x/clipboard"
 )
 
@@ -19,18 +15,11 @@ type Clipboard interface {
 	WriteText(string) error
 }
 
-// Browser abstracts opening files/URLs with the OS default handler.
-type Browser interface {
-	OpenFile(string) error
-}
-
 var (
 	// ClipboardImpl is the implementation used by the application. It may be
 	// swapped for a fake in tests by setting PEA_HEADLESS in the environment.
 	ClipboardImpl Clipboard
-	// BrowserImpl is the implementation used by the application.
-	BrowserImpl Browser
-	once        sync.Once
+	once          sync.Once
 )
 
 func init() {
@@ -43,13 +32,11 @@ func initImpls() {
 
 		// In test/headless mode, use fakes that do not require OS services.
 		ClipboardImpl = &fakeClipboard{}
-		BrowserImpl = &fakeBrowser{}
 		return
 	}
 
 	// Default real implementations
 	ClipboardImpl = &realClipboard{}
-	BrowserImpl = &realBrowser{}
 }
 
 // realClipboard is an adapter to golang.design/x/clipboard.
@@ -62,13 +49,6 @@ func (r *realClipboard) Init() error {
 func (r *realClipboard) WriteText(s string) error {
 	clipboardpkg.Write(clipboardpkg.FmtText, []byte(s))
 	return nil
-}
-
-// realBrowser is an adapter to github.com/pkg/browser.
-type realBrowser struct{}
-
-func (r *realBrowser) OpenFile(path string) error {
-	return browserpkg.OpenFile(path)
 }
 
 // fakeClipboard writes clipboard contents to a file so tests can inspect it.
@@ -94,8 +74,3 @@ func (f *fakeClipboard) WriteText(s string) error {
 
 	return os.WriteFile(p, []byte(s), 0o644)
 }
-
-// fakeBrowser does a no-op for headless tests.
-type fakeBrowser struct{}
-
-func (f *fakeBrowser) OpenFile(_ string) error { return nil }

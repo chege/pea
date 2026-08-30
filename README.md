@@ -68,9 +68,20 @@ pea add project_docs ./README.md
 
 **Using Editor:**
 ```bash
-# Opens $EDITOR (vim, nano, code, etc.)
+# Opens the configured editor and waits for it to exit
 pea add my_notes
 ```
+
+Editor precedence is strict: `PEA_EDITOR`, the config file's `editor`,
+`VISUAL`, `EDITOR`, then `vi`. The first non-empty setting must be valid;
+pea reports its command and source if it is malformed or unavailable instead
+of trying a lower-precedence editor.
+
+Editor commands may include shell-style quoted arguments, such as
+`code --wait` or `"/Applications/My Editor/bin/editor" --wait`. Pea executes
+the command directly, appends the entry path as the final argument, and waits
+for it synchronously. Shell expansion, operators, and pipelines are not
+supported.
 
 ### Search & Tags
 
@@ -95,6 +106,8 @@ pea search --tag work        # Filter by tag
 
 **Environment Variables:**
 *   `PEA_STORE`: Override the storage directory path.
+*   `PEA_EDITOR`: Highest-precedence editor command.
+*   `VISUAL`, `EDITOR`: Standard editor fallbacks.
 
 **Config File:**
 Located at `~/.pea/config.toml`:
