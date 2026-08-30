@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"pea/internal/app"
@@ -34,35 +35,15 @@ func runAddInteractive(cmd *cobra.Command) error {
 		return err
 	}
 
-	// Create a temp file
-	tmpFile, err := os.CreateTemp("", "pea-*.md")
-	if err != nil {
-		return fmt.Errorf("failed to create temp file: %w", err)
-	}
-
-	tmpPath := tmpFile.Name()
-	tmpFile.Close()
-	defer os.Remove(tmpPath)
-
-	// Open editor
-	if err := openEditor(cmd, tmpPath); err != nil {
-		return err
-	}
-
-	// Read content
-	data, err := os.ReadFile(tmpPath)
+	data, err := editTemporaryContent(cmd, store, app.DefaultExt, nil)
 	if err != nil {
 		return err
-	}
-
-	if len(bytes.TrimSpace(data)) == 0 {
-		return fmt.Errorf("add aborted: empty content")
 	}
 
 	// Ask for name
 	fmt.Fprintf(cmd.OutOrStdout(), "Enter name: ")
 
-	reader := bufio.NewReader(os.Stdin)
+	reader := bufio.NewReader(cmd.InOrStdin())
 	nameInput, err := reader.ReadString('\n')
 	if err != nil {
 		return fmt.Errorf("failed to read name: %w", err)
@@ -103,27 +84,66 @@ func runAddNamed(cmd *cobra.Command, args []string) error {
 		src = f
 	} else {
 		if isInputFromPipe() {
-			src = bufio.NewReader(os.Stdin)
+			src = bufio.NewReader(cmd.InOrStdin())
 		} else {
-			// Ensure file exists before opening editor
-			if _, err := os.Stat(path); os.IsNotExist(err) {
-				if err := os.WriteFile(path, []byte{}, 0o644); err != nil {
+			existedBefore := app.FileExists(path)
+			var original []byte
+			if existedBefore {
+				original, err = os.ReadFile(path)
+				if err != nil {
 					return err
 				}
-			} else if err != nil {
+			}
+
+			data, err := editTemporaryContent(cmd, store, filepath.Ext(path), original)
+			if err != nil {
 				return err
 			}
 
-			if err := openEditor(cmd, path); err != nil {
-				return err
+			if existedBefore && bytes.Equal(data, original) {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s\n", name)
+				return nil
 			}
 
-			fmt.Fprintf(cmd.OutOrStdout(), "%s\n", name)
-			return nil
+			src = bytes.NewReader(data)
 		}
 	}
 
 	return saveEntry(cmd, store, name, src)
+}
+
+func editTemporaryContent(cmd *cobra.Command, store, ext string, seed []byte) ([]byte, error) {
+	tmpFile, err := os.CreateTemp(store, ".pea-add-*"+ext)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create temporary entry: %w", err)
+	}
+
+	tmpPath := tmpFile.Name()
+	defer os.Remove(tmpPath)
+
+	if len(seed) > 0 {
+		if _, err := tmpFile.Write(seed); err != nil {
+			_ = tmpFile.Close()
+			return nil, fmt.Errorf("failed to seed temporary entry: %w", err)
+		}
+	}
+	if err := tmpFile.Close(); err != nil {
+		return nil, fmt.Errorf("failed to close temporary entry: %w", err)
+	}
+
+	if err := openEditor(cmd, tmpPath); err != nil {
+		return nil, err
+	}
+
+	data, err := os.ReadFile(tmpPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read temporary entry: %w", err)
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, fmt.Errorf("add failed: empty content")
+	}
+
+	return data, nil
 }
 
 func saveEntry(cmd *cobra.Command, store, name string, src io.Reader) error {
