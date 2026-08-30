@@ -47,18 +47,30 @@ func runEdit(cmd *cobra.Command, nameRaw string) error {
 		return fmt.Errorf("failed to read entry: %w", err)
 	}
 
-	// Open editor
-	if err := openEditor(cmd, path); err != nil {
+	tmpFile, err := os.CreateTemp(store, ".pea-edit-*"+ext)
+	if err != nil {
+		return fmt.Errorf("failed to create temporary edit file: %w", err)
+	}
+	tmpPath := tmpFile.Name()
+	defer os.Remove(tmpPath)
+
+	if _, err := tmpFile.Write(originalContent); err != nil {
+		_ = tmpFile.Close()
+		return fmt.Errorf("failed to prepare temporary edit file: %w", err)
+	}
+	if err := tmpFile.Close(); err != nil {
+		return fmt.Errorf("failed to prepare temporary edit file: %w", err)
+	}
+
+	if err := openEditor(cmd, tmpPath); err != nil {
 		return err
 	}
 
-	// Read new content
-	newContent, err := os.ReadFile(path)
+	newContent, err := os.ReadFile(tmpPath)
 	if err != nil {
 		return fmt.Errorf("failed to read entry after edit: %w", err)
 	}
 
-	// Check for changes
 	if bytes.Equal(originalContent, newContent) {
 		fmt.Fprintln(cmd.OutOrStdout(), "no changes")
 		return nil
@@ -68,7 +80,11 @@ func runEdit(cmd *cobra.Command, nameRaw string) error {
 		return fmt.Errorf("edit aborted: empty content")
 	}
 
-	// Commit
+	if err := os.WriteFile(path, newContent, 0o644); err != nil {
+		return fmt.Errorf("failed to save edited entry: %w", err)
+	}
+	_ = os.Remove(tmpPath)
+
 	commitMsg := "feat: edit " + name + ext
 	app.GitAddAndCommit(store, []string{name + ext}, commitMsg, cmd.ErrOrStderr())
 
