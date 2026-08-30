@@ -165,7 +165,7 @@ func saveEntry(cmd *cobra.Command, store, name string, src io.Reader) error {
 		return fmt.Errorf("add failed: empty content")
 	}
 
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := app.WriteFileAtomic(path, data); err != nil {
 		return err
 	}
 

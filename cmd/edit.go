@@ -80,7 +80,7 @@ func runEdit(cmd *cobra.Command, nameRaw string) error {
 		return fmt.Errorf("edit aborted: empty content")
 	}
 
-	if err := os.WriteFile(path, newContent, 0o644); err != nil {
+	if err := app.WriteFileAtomic(path, newContent); err != nil {
 		return fmt.Errorf("failed to save edited entry: %w", err)
 	}
 	_ = os.Remove(tmpPath)
